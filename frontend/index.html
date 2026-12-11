@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Inventory Management System</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 750px; margin: 40px auto; padding: 0 16px; }
+    h1 { margin-bottom: 16px; }
+    form { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    input { padding: 8px; flex: 1; min-width: 120px; }
+    button { padding: 8px 14px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f4f4f4; }
+  </style>
+</head>
+<body>
+  <h1>Inventory Management System</h1>
+
+  <form id="product-form">
+    <input type="hidden" id="product-id" />
+    <input type="text" id="name" placeholder="Product Name" required />
+    <input type="number" id="quantity" placeholder="Quantity" required min="0" />
+    <input type="number" id="price" placeholder="Price" step="0.01" required min="0" />
+    <button type="submit" id="submit-btn">Add Product</button>
+    <button type="button" id="cancel-btn" style="display:none;" onclick="resetForm()">Cancel</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Name</th><th>Quantity</th><th>Price</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="product-list"></tbody>
+  </table>
+
+  <script>
+    const API_URL = window.location.port === "3000"
+      ? "http://127.0.0.1:5000/api/products"
+      : "/api/products";
+
+    async function loadProducts() {
+      const res = await fetch(API_URL);
+      const products = await res.json();
+      const tbody = document.getElementById("product-list");
+      tbody.innerHTML = products.map(p => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.name}</td>
+          <td>${p.quantity}</td>
+          <td>$${p.price}</td>
+          <td>
+            <button onclick="editProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.quantity}, ${p.price})">Edit</button>
+            <button onclick="deleteProduct(${p.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("product-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("product-id").value;
+      const payload = {
+        name: document.getElementById("name").value,
+        quantity: Number(document.getElementById("quantity").value),
+        price: Number(document.getElementById("price").value),
+      };
+
+      if (id) {
+        await fetch(`${API_URL}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+      resetForm();
+      loadProducts();
+    });
+
+    function editProduct(id, name, quantity, price) {
+      document.getElementById("product-id").value = id;
+      document.getElementById("name").value = name;
+      document.getElementById("quantity").value = quantity;
+      document.getElementById("price").value = price;
+      document.getElementById("submit-btn").textContent = "Update Product";
+      document.getElementById("cancel-btn").style.display = "inline-block";
+    }
+
+    async function deleteProduct(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      loadProducts();
+    }
+
+    function resetForm() {
+      document.getElementById("product-id").value = "";
+      document.getElementById("product-form").reset();
+      document.getElementById("submit-btn").textContent = "Add Product";
+      document.getElementById("cancel-btn").style.display = "none";
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>
